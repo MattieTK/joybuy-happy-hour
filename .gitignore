@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+python_modules/
+node_modules/
+.wrangler/
+.dev.vars*
+!.dev.vars.example
+.env*
+.DS_Store

@@ -1,0 +1,39 @@
+// RUN_TOKEN is a secret: set it with `uv run pywrangler secret put RUN_TOKEN`.
+{
+	"name": "joybuy-happy-hour",
+	"account_id": "240e340132a0949a7f970e9c2d0e1758",
+	"main": "src/entry.py",
+	"compatibility_date": "2026-10-01",
+	"compatibility_flags": ["python_workers"],
+	"workers_dev": true,
+	"preview_urls": true,
+	"triggers": {
+		// 16:30 UTC daily
+		"crons": ["30 16 * * *"]
+	},
+	"ai": {
+		"binding": "AI"
+	},
+	"send_email": [
+		{
+			"name": "EMAIL"
+		}
+	],
+	"vars": {
+		"ALERT_FROM": "deals@anything.tk.gg",
+		"ALERT_TO": "mattietk@gmail.com",
+		"MODEL": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+		// Flag a consumable priced at or below this fraction of the model's typical UK price
+		"THRESHOLD": "0.4",
+		// ...or one with at least this many shoppers waiting (0 disables)
+		"WAITING_THRESHOLD": "50"
+	},
+	"observability": {
+		"enabled": true,
+		"head_sampling_rate": 1,
+		"logs": {
+			"enabled": true,
+			"invocation_logs": true
+		}
+	}
+}

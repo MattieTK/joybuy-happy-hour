@@ -1,0 +1,2 @@
+# Copy to .dev.vars for local `pywrangler dev`
+RUN_TOKEN=change-me

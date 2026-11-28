@@ -1,0 +1,53 @@
+"""Prompt and decision rule shared by the Worker and the eval."""
+import json
+import re
+
+SYSTEM = """You are a UK retail pricing expert helping a shopper spot rare bargains.
+
+For each product you are given, work out two things:
+
+1. consumable: true if the product gets used up - food, drink, alcohol, toiletries,
+   skincare and makeup, vitamins and supplements, cleaning and household supplies
+   (toilet roll, washing up liquid, etc.), pet food and cat litter, medical
+   consumables. false for durable goods - appliances, electronics, furniture, tools,
+   toys, clothing, bags, kitchenware, decorations, pet toys.
+
+2. typical_uk_price_gbp: the typical lowest price, in pounds, that this exact product
+   in this exact size or pack count normally sells for at mainstream UK retailers
+   (Tesco, Sainsbury's, Asda, Morrisons, Aldi, Amazon UK, Boots, Superdrug, B&M, and
+   Asian supermarkets for Asian brands) - the regular shelf price or common
+   multibuy price, not a one-off clearance. Use your own knowledge of UK prices. Do
+   not use the sale price you are given as an anchor. Give your best single number
+   even when unsure.
+
+Reply with JSON only, no other text, in exactly this shape:
+{"items": [{"sku_id": "...", "consumable": true, "typical_uk_price_gbp": 4.5}]}
+Include every product you were given, in the same order."""
+
+
+def user_message(items):
+    lines = [json.dumps({"sku_id": it["sku_id"], "product": it["title"]}, ensure_ascii=False)
+             for it in items]
+    return "Products:\n" + "\n".join(lines)
+
+
+def parse_reply(text):
+    """Pull the JSON object out of a model reply; tolerate code fences and preamble."""
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
+    start, end = text.find("{"), text.rfind("}")
+    data = json.loads(text[start:end + 1])
+    return {str(r["sku_id"]): r for r in data.get("items", [])}
+
+
+def is_deal(item, verdict, threshold=0.5, waiting_threshold=None):
+    """Consumable and priced <= threshold x the model's typical UK price.
+
+    With waiting_threshold, a consumable that many shoppers have set a reminder for
+    also counts - real bargains attract hundreds, ordinary items a handful.
+    """
+    if not verdict.get("consumable"):
+        return False
+    typical = float(verdict.get("typical_uk_price_gbp") or 0)
+    if typical > 0 and item["price"] <= threshold * typical:
+        return True
+    return bool(waiting_threshold) and (item.get("reserved") or 0) >= waiting_threshold
