@@ -39,13 +39,20 @@ def parse_reply(text):
     return {str(r["sku_id"]): r for r in data.get("items", [])}
 
 
-def is_deal(item, verdict, threshold=0.5, waiting_threshold=None):
+def is_deal(item, verdict, threshold=0.5, waiting_threshold=None, max_of_was=0.5):
     """Consumable and priced <= threshold x the model's typical UK price.
 
     With waiting_threshold, a consumable that many shoppers have set a reminder for
     also counts - real bargains attract hundreds, ordinary items a handful.
+
+    Either way, the Happy Hour price must be under max_of_was x Joybuy's own 'was'
+    price: the model's typical price can be inflated (e.g. £4.20 skewers flagged
+    against a guessed £12 when Joybuy normally sells them for £6).
     """
     if not verdict.get("consumable"):
+        return False
+    was = float(item.get("was_price") or 0)
+    if was > 0 and item["price"] >= max_of_was * was:
         return False
     typical = float(verdict.get("typical_uk_price_gbp") or 0)
     if typical > 0 and item["price"] <= threshold * typical:
