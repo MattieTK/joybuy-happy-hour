@@ -44,12 +44,20 @@ def build_email(deals, windows):
         waiting = it["reserved"] if it["reserved"] is not None else "?"
         typical = d["typical_uk_price_gbp"]
         pct = round(100 * it["price"] / typical) if typical else 0
+        contested = (f"Most contested today: {waiting} waiting for {stock} available "
+                     f"({it['reserved'] / it['stock']:.1f} per item)" if d.get("contested") else "")
         text_parts.append(
             f"{it['title']}\n"
             f"  £{it['price']:.2f} at {when} (Joybuy 'was' £{it['was_price']:.2f})\n"
-            f"  Usually about £{typical:.2f} in UK shops, so this is {pct}% of that (AI estimate)\n"
-            f"  {stock} available, {waiting} people waiting\n"
-            f"  {it['url']}\n")
+            + (f"  Usually about £{typical:.2f} in UK shops, so this is {pct}% of that (AI estimate)\n"
+               if typical else "")
+            + (f"  {contested}\n" if contested else f"  {stock} available, {waiting} people waiting\n")
+            + f"  {it['url']}\n")
+        typical_html = (f'Usually about <b>£{typical:.2f}</b> in UK shops &middot; {pct}% of that '
+                        f'<span style="color:#888">(AI estimate)</span><br>' if typical else "")
+        stock_html = (f'<b style="color:#B8433F">{escape(contested)}</b>' if contested else
+                      f'<span style="color:#888;font-size:12px">{stock} available &middot; '
+                      f'{waiting} people waiting</span>')
         img = (f'<img src="{escape(it["image"])}" width="96" height="96" '
                f'style="border-radius:8px;object-fit:cover" alt="">' if it["image"] else "")
         html_parts.append(f"""
@@ -59,8 +67,8 @@ def build_email(deals, windows):
   <span style="font-size:20px;font-weight:700;color:#4843B8">£{it['price']:.2f}</span>
   &nbsp;at <b>{escape(when)}</b>
   &nbsp;<span style="color:#888;text-decoration:line-through">£{it['was_price']:.2f}</span><br>
-  Usually about <b>£{typical:.2f}</b> in UK shops &middot; {pct}% of that <span style="color:#888">(AI estimate)</span><br>
-  <span style="color:#888;font-size:12px">{stock} available &middot; {waiting} people waiting</span>
+  {typical_html}
+  {stock_html}
 </td></tr>""")
 
     text = ("Exceptional Joybuy Happy Hour deals today. Buy in the app or at joybuy.co.uk "

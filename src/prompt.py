@@ -58,3 +58,19 @@ def is_deal(item, verdict, threshold=0.5, waiting_threshold=None, max_of_was=0.5
     if typical > 0 and item["price"] <= threshold * typical:
         return True
     return bool(waiting_threshold) and (item.get("reserved") or 0) >= waiting_threshold
+
+
+def most_contested(items, min_waiting=20, max_of_was=0.5):
+    """The item with the most people waiting per unit of stock, or None.
+
+    Only items with more than min_waiting waiting, known non-zero stock, and a price
+    under max_of_was x Joybuy's 'was' price count. Consumable or not.
+    """
+    candidates = [
+        it for it in items
+        if (it.get("reserved") or 0) > min_waiting
+        and (it.get("stock") or 0) > 0
+        and (it.get("was_price") or 0) > 0
+        and it["price"] < max_of_was * it["was_price"]
+    ]
+    return max(candidates, key=lambda it: it["reserved"] / it["stock"], default=None)

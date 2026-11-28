@@ -35,7 +35,11 @@ async def _judge_chunk(ai, model, chunk):
 
 
 async def find_deals(windows, ai, model, threshold=0.4, waiting_threshold=None):
-    """Return [{sku_id, typical_uk_price_gbp}] for flagged consumables (see prompt.is_deal)."""
+    """Return [{sku_id, typical_uk_price_gbp, contested}] for flagged consumables (see
+    prompt.is_deal), plus the most contested item (see prompt.most_contested) if any.
+
+    typical_uk_price_gbp is None for a contested item the model didn't price.
+    """
     items = {}
     for w in windows:
         for it in w["items"]:
@@ -55,9 +59,21 @@ async def find_deals(windows, ai, model, threshold=0.4, waiting_threshold=None):
         raise RuntimeError("Every Workers AI call failed")
     print(f"Judged {len(verdicts)}/{len(items)} items with {model}")
 
-    return [
-        {"sku_id": it["sku_id"], "typical_uk_price_gbp": float(verdicts[it["sku_id"]]["typical_uk_price_gbp"])}
+    contested = prompt.most_contested(items)
+    contested_sku = contested["sku_id"] if contested else None
+
+    def typical(sku):
+        price = (verdicts.get(sku) or {}).get("typical_uk_price_gbp")
+        return float(price) if price else None
+
+    deals = [
+        {"sku_id": it["sku_id"], "typical_uk_price_gbp": typical(it["sku_id"]),
+         "contested": it["sku_id"] == contested_sku}
         for it in items
         if it["sku_id"] in verdicts
         and prompt.is_deal(it, verdicts[it["sku_id"]], threshold, waiting_threshold)
     ]
+    if contested and not any(d["contested"] for d in deals):
+        deals.append({"sku_id": contested_sku, "typical_uk_price_gbp": typical(contested_sku),
+                      "contested": True})
+    return deals
